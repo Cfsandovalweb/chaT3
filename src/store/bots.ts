@@ -23,11 +23,16 @@ export interface BotConfig {
   theme: BotTheme;
   language: 'es' | 'en' | 'pt' | 'fr';
   tone: 'neutral' | 'formal' | 'amigable' | 'creativo';
-  model: 'demo' | 'openai' | 'ollama' | 'mistral' | 'llama' | 'gemma';
+  model: 'demo' | 'openai' | 'ollama' | 'mistral' | 'llama' | 'gemma' | 'groq' | 'openrouter' | 'perplexity';
   allowCreative: boolean;
   allowWebSearch: boolean;
   gaId?: string;
   avatar?: string; // emoji or URL
+  welcomeMessage?: string;
+  systemPrompt?: string;
+  temperature?: number;
+  maxTokens?: number;
+  retrieverTopK?: number;
   createdAt: number;
   updatedAt: number;
   documents: BotDocument[];
@@ -63,6 +68,11 @@ export const BotStore = {
       model: 'demo',
       allowCreative: false,
       allowWebSearch: false,
+      welcomeMessage: '¡Hola! Soy tu asistente. Pregúntame sobre tus documentos.',
+      systemPrompt: '',
+      temperature: 0.2,
+      maxTokens: 512,
+      retrieverTopK: 3,
       createdAt: now,
       updatedAt: now,
       documents: [],
@@ -86,6 +96,9 @@ export interface ConversationLog {
   botId: string;
   startedAt: number;
   endedAt?: number;
+  userId?: string;
+  courseId?: string;
+  rating?: number;
   messages: ChatMessage[];
 }
 
@@ -97,8 +110,15 @@ export const ConversationStore = {
   byBot(botId: string): ConversationLog[] {
     return this.all().filter(c => c.botId === botId);
   },
-  start(botId: string): ConversationLog {
-    const conv: ConversationLog = { id: uid(), botId, startedAt: Date.now(), messages: [] };
+  start(botId: string, opts?: { userId?: string; courseId?: string }): ConversationLog {
+    const conv: ConversationLog = {
+      id: uid(),
+      botId,
+      startedAt: Date.now(),
+      userId: opts?.userId,
+      courseId: opts?.courseId,
+      messages: []
+    };
     const all = this.all();
     all.push(conv);
     localStorage.setItem(CONV_KEY, JSON.stringify(all));
@@ -120,11 +140,28 @@ export const ConversationStore = {
       localStorage.setItem(CONV_KEY, JSON.stringify(all));
     }
   },
+  setRating(convId: string, rating: number) {
+    const all = this.all();
+    const idx = all.findIndex(c => c.id === convId);
+    if (idx >= 0) {
+      all[idx].rating = rating;
+      localStorage.setItem(CONV_KEY, JSON.stringify(all));
+    }
+  },
   exportCSV(botId: string): string {
     const logs = this.byBot(botId);
     const rows = [
-      ['conversation_id','bot_id','timestamp','role','content'],
-      ...logs.flatMap(log => log.messages.map(m => [log.id, botId, new Date(m.timestamp).toISOString(), m.role, m.content.replace(/\n/g,' ')]))
+      ['conversation_id','bot_id','timestamp','role','content','user_id','course_id','rating'],
+      ...logs.flatMap(log => log.messages.map(m => [
+        log.id, 
+        botId, 
+        new Date(m.timestamp).toISOString(), 
+        m.role, 
+        m.content.replace(/\n/g,' '),
+        log.userId ?? '',
+        log.courseId ?? '',
+        (log.rating ?? '').toString()
+      ]))
     ];
     return rows.map(r => r.map(v => '"' + (v ?? '').toString().replace(/"/g,'""') + '"').join(',')).join('\n');
   }

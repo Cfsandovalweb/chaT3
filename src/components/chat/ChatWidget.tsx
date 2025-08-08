@@ -16,11 +16,15 @@ interface ChatWidgetProps {
 export const ChatWidget = ({ bot, mode = 'widget' }: ChatWidgetProps) => {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [rating, setRating] = useState<number | null>(null);
   const convIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!convIdRef.current) {
-      convIdRef.current = ConversationStore.start(bot.id).id;
+      const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+      const userId = params.get('user_id') || undefined;
+      const courseId = params.get('course_id') || undefined;
+      convIdRef.current = ConversationStore.start(bot.id, { userId, courseId }).id;
     }
     return () => {
       if (convIdRef.current) ConversationStore.end(convIdRef.current);
@@ -63,7 +67,7 @@ export const ChatWidget = ({ bot, mode = 'widget' }: ChatWidgetProps) => {
           <div className="space-y-4">
             {messages.length === 0 && (
               <div className="text-sm text-muted-foreground">
-                Empieza a chatear. Las respuestas se basan en tus documentos.
+                {bot.welcomeMessage || 'Empieza a chatear. Las respuestas se basan en tus documentos.'}
               </div>
             )}
             {messages.map(m => (
@@ -75,6 +79,28 @@ export const ChatWidget = ({ bot, mode = 'widget' }: ChatWidgetProps) => {
             ))}
           </div>
         </ScrollArea>
+        {messages.length > 0 && (
+          <div className="px-4 pb-2">
+            <div className="text-xs text-muted-foreground mb-2">Evalúa la calidad de la conversación</div>
+            <div className="flex items-center gap-2">
+              {[1,2,3,4,5].map((n) => (
+                <Button
+                  key={n}
+                  size="sm"
+                  variant={rating && rating >= n ? 'default' : 'outline'}
+                  onClick={() => {
+                    setRating(n);
+                    if (convIdRef.current) ConversationStore.setRating(convIdRef.current, n);
+                  }}
+                  aria-label={`Calificación ${n}`}
+                >
+                  {n}
+                </Button>
+              ))}
+              {rating && <span className="text-xs text-muted-foreground">¡Gracias por tu valoración!</span>}
+            </div>
+          </div>
+        )}
         <div className="p-4 flex gap-2 border-t">
           <Input
             value={input}
