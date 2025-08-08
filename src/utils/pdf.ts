@@ -1,8 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist';
-// Vite will turn this into a URL string at build time
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
+// Configurar worker ESM de pdf.js para Vite
+const workerUrl = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
 (pdfjsLib as any).GlobalWorkerOptions.workerSrc = workerUrl as string;
 
